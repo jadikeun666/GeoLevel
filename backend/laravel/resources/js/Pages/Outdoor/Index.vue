@@ -138,6 +138,7 @@ import axios from 'axios'
 import AppLayout from '@/Layouts/AppLayout.vue'
 import { categoryColor, categoryLabel } from '@/Components/Outdoor/outdoorCategories'
 import WaypointForm from '@/Components/Outdoor/WaypointForm.vue'
+import { registerTileCache } from '@/Components/Outdoor/tileCache'
 
 const OutdoorMap = defineAsyncComponent(() => import('@/Components/Outdoor/OutdoorMap.vue'))
 const TrackRecorder = defineAsyncComponent(() => import('@/Components/Outdoor/TrackRecorder.vue'))
@@ -155,6 +156,7 @@ const props = defineProps({
   routeMaxVertices: { type: Number, required: true },
   defaultCoordinateFormat: { type: String, default: 'dd' },
   movingSpeedMinMps: { type: Number, required: true },
+  tileCache: { type: Object, required: true },
 })
 
 const geometries         = ref({})
@@ -319,5 +321,6 @@ function formatDistance(meters) {
 
 onMounted(() => {
   props.tracks.slice(0, 3).forEach(t => showTrack(t.id))
+  registerTileCache(props.tileCache)
 })
 </script>
