@@ -926,6 +926,32 @@ Tile yang pernah dilihat tampil saat offline di HP nyata, dan rekam offline lalu
 
 ---
 
+## 22. Status Implementasi Fase 4 (hasil; bila bertentangan dengan 9 dan 21, bagian ini berlaku)
+
+### 22.1 Dibangun
+- `public/sw.js`: skrip klasik tanpa dependensi. Cache-first untuk tile CARTO dan Esri yang pernah dilihat (tanpa prefetch). Cache key CARTO tanpa subdomain dan tanpa query (key API tidak tersimpan). Hanya respons status 200 bertipe `cors` yang disimpan, dengan header `x-cached-at` dan `x-size`. Entri kedaluwarsa dicoba diperbarui; bila jaringan gagal, entri lama dipakai. Pangkas tiap `trim` put dan saat `activate`.
+- `resources/js/Components/Outdoor/tileCache.js`: `buildSwUrl(cfg)` dan `registerTileCache(cfg)`. Dipanggil dari `onMounted` di `Outdoor/Index.vue`. Gagal mendaftar hanya `console.warn`, halaman tidak terganggu.
+- Config baru `outdoor.tile_cache_trim_every` = 100. Prop halaman `tileCache` = `{max_mb, ttl_days, trim_every}` dari `OutdoorController::index`.
+- Pengujian: `tests/js/sw.test.mjs` (8 tes), `tests/js/tileCache.test.mjs` (2 tes), `tests/Feature/OutdoorTileCacheTest.php`. Suite: PHPUnit 398 (1236 assertion), `npm run test:js` 24.
+- Commit: `1e40df9` (4.2 Service Worker), `bc6ca62` (4.3 pendaftaran dan tes prop).
+
+### 22.2 Penyimpangan dan keputusan desain
+- Pendaftaran memakai scope `/outdoor` dan `updateViaCache: 'none'` karena Nginx menyajikan semua `.js` dengan `immutable` 1 tahun.
+- `sw.js` diuji lewat `node:vm`, bukan `import`, karena `package.json` berisi `"type": "module"` dan `sw.js` harus tetap skrip klasik. Tes memakai `Array.from` karena array dari konteks vm berbeda prototype.
+- Halaman HTML dan aset build tidak di-cache (21.6). Saat Offline lalu reload `/outdoor`, browser menampilkan halaman "tidak ada internet" bawaan. Ini sesuai desain, bukan bug. Uji offline dilakukan TANPA reload.
+- Nilai `max`, `ttl`, `trim` dibawa lewat query URL `sw.js` dari config; mengubah config mengubah URL sehingga SW diperbarui otomatis.
+
+### 22.3 Status verifikasi (per 2026-12-16)
+- Terbukti (DevTools, Application, Service Workers): `sw.js` berstatus activated and running, scope `/outdoor`, klien `/outdoor`, tanpa galat di siklus install/wait/activate. Tile CARTO tampil tanpa watermark.
+- BELUM terbukti: isi Cache Storage `geolevel-tiles-v1` (key CARTO tanpa `api_key`), kolom Size "(ServiceWorker)" di Network, tile lama tampil saat Offline tanpa reload, URL SW memuat `?max=200&ttl=30&trim=100`, dan uji di HP nyata.
+- Fase 4 BELUM resmi selesai: syarat 21.7 (tile yang pernah dilihat tampil offline di HP nyata) belum terpenuhi.
+
+### 22.4 Utang teknis
+- Tidak ada UI untuk membersihkan cache, manifest/ikon (installability), cache halaman HTML (cold start offline), maupun PMTiles (ditunda, keputusan terbuka #3).
+- Perilaku Service Worker tidak diuji otomatis di browser (e2e tidak menilai WebGL/SW); hanya fungsi murni.
+- Risiko tafsir syarat Esri tetap ditanggung pemilik proyek (21.2). Tanggal 30 November 2026 pada 21.2 (key CARTO lama untuk pemakaian komersial) sudah lewat; pemakaian komersial wajib memakai key baru.
+- Test berjalan di SQLite.
+
 ## Referensi
 
 - `docs/map.md` — stack peta, `mapStyle.js`, pola `waitForStyleReady()`
