@@ -7,7 +7,7 @@
 ## General Rules
 
 - Export is **only allowed** when `project.status = accepted`
-- All export jobs must be queued — never run synchronously
+- ~~All export jobs must be queued~~ **Usang (2026-12-16):** ekspor kini sinkron; `ExportController` men-stream file langsung agar terunduh di browser tanpa queue worker. Job ekspor tidak ada lagi.
 - Store output in `storage/app/exports/{project_id}/`
 - Exports must be reproducible from stored data alone
 
@@ -66,6 +66,8 @@ No headers required — downstream tools import by column position.
 ---
 
 ## API Response for Export Requests
+
+> Catatan (2026-12-16): bentuk JSON di bawah adalah desain awal. Implementasi saat ini mengembalikan file langsung (200), atau 403 dengan pesan `Export not allowed. Survey status must be accepted.` bila status belum `accepted`.
 
 On success (file ready):
 ```json

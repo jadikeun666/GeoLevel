@@ -2,6 +2,13 @@
 
 > Read this before implementing Services, Observers, Jobs, or Events.
 
+> **Catatan status (2026-12-16): kode adalah sumber kebenaran bila berbeda dari dokumen ini.**
+> - Closure error dan toleransi dihitung di `LevelingCalculationService::recalculate`, bukan di `ClosureCheckerService`; listener closure hanya mencatat log dan mengirim event.
+> - Saat status proyek `accepted`, `recalculate` menerapkan perataan sendiri.
+> - `ReadingObserver` memakai hook `saved` dan `deleted` (`saved` mencakup update). Tidak ada event `ReadingSaved`.
+> - Ekspor berjalan sinkron lewat `ExportController`. `ExportService` tidak dipakai, dan `GeneratePdfExportJob`/`GenerateExcelExportJob` tidak ada.
+> - Job yang ada: `RecalculateSurveyJob`, `FinalizeTrackJob` (Outdoor).
+
 ---
 
 ## Layer Responsibilities
