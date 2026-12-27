@@ -11,7 +11,7 @@ raw field readings → corrected elevations → charts → PDF field book.
 
 | Layer        | Technology                        |
 | ------------ | --------------------------------- |
-| Backend      | Laravel 11 (PHP 8.5.4)           |
+| Backend      | Laravel 13 (v13.11.2 terpasang; PHP 8.5.4) |
 | Database     | PostgreSQL 16                    |
 | Frontend     | Inertia.js + Vue 3 + Vite        |
 | UI Library   | Tailwind CSS v3                  |
@@ -93,14 +93,12 @@ pg_isready -h 127.0.0.1 -p 5432
 - `AdjustmentService` — equal, bowditch, least_squares (distance-weighted normal equations)
 - All Events: `SurveyRecalculated`, `ClosureChecked`, `AdjustmentApplied`, `ExportGenerated`
 - All Listeners: `RunClosureCheck`, `LogClosureResult`, `LogAdjustmentApplied`, `LogExportGenerated`
-- `ExportService`, `GeneratePdfExportJob`, `GenerateExcelExportJob`, `GenerateCsvExportJob`
+- Ekspor PDF/Excel/CSV: `ExportController` men-stream file secara **sinkron** (bukan queue). `ExportService` ada tapi tidak dipakai (dead code); job ekspor `Generate*ExportJob` sudah tidak ada (dikoreksi 2026-12-16)
 - `ExportController`, `ChartController`
 - Form Requests: `StoreReadingRequest`, `UpdateReadingRequest`, `StoreProjectRequest`, `UpdateProjectRequest`, `AdjustProjectRequest`, `StoreSurveyPointRequest`
 - Policies: `ProjectPolicy`
 - `ExportController` — status-guard returns 403 via `ExportNotAllowedException`
-- `barryvdh/laravel-dompdf` installed and wired into `GeneratePdfExportJob`
-- `GeneratePdfExportJob` — renders via DomPDF, writes through `Storage::disk('local')`
-- `GenerateExcelExportJob` — writes via `Excel::store(..., 'local')`
+- `barryvdh/laravel-dompdf` terpasang; `ExportController::pdf()` merender `exports.field_book` via DomPDF; `excel()` memakai `Excel::download`; `csv()` men-stream CSV
 - `ExportGenerated` event — carries `projectId`, `userId`, `format`, `filePath`
 - `resources/views/app.blade.php` — Inertia root template
 - `config/inertia.php` published, `pages.paths` corrected to `resources/js/Pages`
@@ -122,21 +120,15 @@ pg_isready -h 127.0.0.1 -p 5432
 - `ChartController` — wired to `VisualizationService`, handles `?station=` query param
 - `CrossSection` model — `HasFactory` trait added, `$fillable`, `$casts`, `project()` relation
 - `CrossSectionFactory` — default state with `station_name`, `station_distance`, `offsets` JSON array
-- Full test suite: **OK (320 tests, 866 assertions)** — zero failures (backend PHPUnit; belum ada penambahan test PHPUnit khusus map di sesi terakhir — lihat utang teknis di `docs/map.md`)
+- Full test suite: **OK (398 tests, 1236 assertions, per 2026-12-16; angka 216/320/379/397 di bagian lain adalah riwayat per sesi)** — zero failures (backend PHPUnit; belum ada penambahan test PHPUnit khusus map di sesi terakhir — lihat utang teknis di `docs/map.md`)
 - Network export feature (PDF + Excel untuk hasil loop network least squares):
   - `app/Jobs/Concerns/BuildsNetworkExportData.php` — trait shared helper (buildAdjustedPoints, buildStats, buildConnectivity); kolom DB benar: `from_point`, `to_point`, `distance_m`, `corrected_delta_h`
-  - `app/Jobs/GenerateNetworkPdfExportJob.php` — queued, pakai trait, helper methods dihapus
-  - `app/Jobs/GenerateNetworkExcelExportJob.php` — queued, pakai trait, 3 sheets
   - `app/Exports/Sheets/NetworkLegsSheet.php` — sheet jalur observasi
   - `app/Exports/Sheets/NetworkAdjustmentSheet.php` — sheet elevasi terkoreksi
   - `app/Exports/Sheets/NetworkSummarySheet.php` — sheet ringkasan statistik
-  - `app/Services/NetworkExportService.php` — guard (status=accepted + legs exist) + dispatch
   - `resources/views/exports/network_report.blade.php` — PDF template 3 halaman
   - Routes: `network-legs.export.pdf`, `network-legs.export.excel` (GET)
-  - `NetworkLegController::exportPdf/exportExcel` — thin, delegate ke NetworkExportService
-  - **Catatan:** service + kedua Job ini tidak lagi dipakai controller (diganti sync-stream,
-    lihat "Known Fixes Applied"), tapi test-nya (`NetworkExportControllerTest`, 12 test)
-    tetap hijau dan tetap dijalankan — dead code yang aman dibiarkan, kandidat cleanup
+  - `NetworkLegController::exportPdf/exportExcel` — stream sinkron memakai trait `BuildsNetworkExportData`. `NetworkExportService`, kedua Job network export, dan `NetworkExportControllerTest` sudah tidak ada di repo (dikoreksi 2026-12-16)
 - `Show.vue` update: tombol "PDF Jaring" + "Excel Jaring" di tab Jaring — hanya muncul jika `status=accepted` AND `network_std_deviation != null`
 - **Map Feature — Fase 1, 2, dan 3 SEMUA SELESAI (per sesi terakhir):**
   - `survey_points` table, model, controller (index/store/update/destroy/importBatch), routes — 11 feature test PASS
@@ -519,8 +511,7 @@ Berlaku juga untuk `exportNetwork()` di `Show.vue`.
 `NetworkLegController::exportPdf/exportExcel` awalnya dispatch Job ke queue.
 Diganti ke synchronous stream langsung (seperti `ExportController`) agar file
 langsung ter-download di browser tanpa perlu queue worker.
-`NetworkExportService` + `GenerateNetworkPdfExportJob` + `GenerateNetworkExcelExportJob`
-masih ada tapi tidak dipakai oleh controller — dead code aman, kandidat cleanup mendatang.
+Service dan kedua Job network export sudah dihapus dari repo (dikoreksi 2026-12-16); controller memakai trait `BuildsNetworkExportData`.
 
 ### .env.testing QUEUE_CONNECTION=sync (FIXED)
 Diubah dari `database` ke `sync` agar test suite tidak membutuhkan queue worker.
@@ -928,5 +919,21 @@ Ringkasan; sumber kebenaran `docs/outdoor.md` bagian 19 dan 20.
 ## Next Session (setelah Outdoor Fase 3)
 
 - Fase 1 sampai 3 terimplementasi; Fase 3 belum resmi selesai (menunggu verifikasi manual vs alat lain, `docs/outdoor.md` 20.3).
-- Serah-terima rinci: `docs/outdoor-fase3-handoff.md`. Fase 4 (PWA, cache tile, antrean offline) belum dimulai; Fase 5 (AI) belum dimulai.
+- Serah-terima rinci: `docs/outdoor-fase3-handoff.md`. Fase 4: lihat bagian "Outdoor Fase 4" di bawah; Fase 5 (AI) belum dimulai.
 - Suite terakhir: PHPUnit 397, `npm run test:js` 14, e2e `outdoor*.spec.ts`.
+
+## Outdoor Fase 4 (cache tile offline)
+
+Ringkasan; sumber kebenaran `docs/outdoor.md` bagian 21 dan 22.
+- `public/sw.js`: Service Worker cache-first untuk tile CARTO dan Esri yang pernah dilihat (tanpa prefetch). Didaftarkan dari `Outdoor/Index.vue` lewat `tileCache.js` (scope `/outdoor`, `updateViaCache: 'none'`); parameter dari prop `tileCache` (config `outdoor.tile_cache_*`).
+- Halaman HTML tidak di-cache: reload saat Offline menampilkan halaman "tidak ada internet" browser, sesuai desain. Uji offline tanpa reload.
+- Tes: PHPUnit 398, `npm run test:js` 24. SW tidak diuji otomatis di browser.
+- Terbukti: SW activated and running di `/outdoor` (DevTools, 2026-12-16). Belum terbukti: isi Cache Storage, tile tampil offline, uji HP nyata. Fase 4 belum resmi selesai.
+- Commit: `1e40df9`, `bc6ca62`.
+
+## Next Session (setelah Outdoor Fase 4)
+
+- Tuntaskan verifikasi Fase 4 (`docs/outdoor.md` 22.3) dan Fase 3 (20.3).
+- Fase 5 (AI) belum dimulai; mulai hanya atas persetujuan user.
+- `~/update-hosts.sh` bisa gagal menulis hosts Windows (`Permission denied`) tetapi tetap mencetak sukses; cek manual bila `geolevel.local` tidak terbuka.
+- Cek PostgreSQL jalan di awal sesi: `sudo service postgresql status`.
