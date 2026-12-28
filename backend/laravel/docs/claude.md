@@ -927,13 +927,15 @@ Ringkasan; sumber kebenaran `docs/outdoor.md` bagian 19 dan 20.
 Ringkasan; sumber kebenaran `docs/outdoor.md` bagian 21 dan 22.
 - `public/sw.js`: Service Worker cache-first untuk tile CARTO dan Esri yang pernah dilihat (tanpa prefetch). Didaftarkan dari `Outdoor/Index.vue` lewat `tileCache.js` (scope `/outdoor`, `updateViaCache: 'none'`); parameter dari prop `tileCache` (config `outdoor.tile_cache_*`).
 - Halaman HTML tidak di-cache: reload saat Offline menampilkan halaman "tidak ada internet" browser, sesuai desain. Uji offline tanpa reload.
-- Tes: PHPUnit 398, `npm run test:js` 24. SW tidak diuji otomatis di browser.
-- Terbukti: SW activated and running di `/outdoor` (DevTools, 2026-12-16). Belum terbukti: isi Cache Storage, tile tampil offline, uji HP nyata. Fase 4 belum resmi selesai.
-- Commit: `1e40df9`, `bc6ca62`.
+- Tes: PHPUnit 398, `npm run test:js` 24, e2e 37 lulus (setelah seed ulang). SW tidak diuji otomatis di browser (Chromium headless tidak bisa mengambil `sw.js` dari sertifikat self-signed; galat itu difilter di `outdoor.spec.ts`).
+- Terbukti (Chrome, 2026-12-16): SW aktif, URL memuat parameter config, Cache Storage terisi (924 entri), tile dilayani `(ServiceWorker)`. Belum dikonfirmasi: zoom 19+ setelah `maxzoom: 18`, tile tampil saat Offline tanpa reload, uji HP nyata. Fase 4 belum resmi selesai.
+- CARTO raster hanya melayani zoom <= 18 (zoom 19+ dijawab 403 tanpa header CORS, tampak seperti galat CORS). `mapStyle.js`: `maxzoom: 18` pada sumber `carto`.
+- Commit: `1e40df9`, `bc6ca62`, `e2d09d8` (maxzoom CARTO), `f78099c` (e2e). Serah-terima: `docs/outdoor-fase4-handoff.md`.
 
 ## Next Session (setelah Outdoor Fase 4)
 
-- Tuntaskan verifikasi Fase 4 (`docs/outdoor.md` 22.3) dan Fase 3 (20.3).
+- Tuntaskan verifikasi Fase 4 (`docs/outdoor.md` 22.3) dan Fase 3 (20.3). Baca `docs/outdoor-fase4-handoff.md` dulu.
+- Seed ulang sebelum e2e: `bash ~/run-e2e.sh` (di luar repo; isinya tiga `db:seed` lalu `npm run test:e2e`).
 - Fase 5 (AI) belum dimulai; mulai hanya atas persetujuan user.
 - `~/update-hosts.sh` bisa gagal menulis hosts Windows (`Permission denied`) tetapi tetap mencetak sukses; cek manual bila `geolevel.local` tidak terbuka.
 - Cek PostgreSQL jalan di awal sesi: `sudo service postgresql status`.

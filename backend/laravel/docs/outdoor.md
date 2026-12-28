@@ -933,7 +933,7 @@ Tile yang pernah dilihat tampil saat offline di HP nyata, dan rekam offline lalu
 - `resources/js/Components/Outdoor/tileCache.js`: `buildSwUrl(cfg)` dan `registerTileCache(cfg)`. Dipanggil dari `onMounted` di `Outdoor/Index.vue`. Gagal mendaftar hanya `console.warn`, halaman tidak terganggu.
 - Config baru `outdoor.tile_cache_trim_every` = 100. Prop halaman `tileCache` = `{max_mb, ttl_days, trim_every}` dari `OutdoorController::index`.
 - Pengujian: `tests/js/sw.test.mjs` (8 tes), `tests/js/tileCache.test.mjs` (2 tes), `tests/Feature/OutdoorTileCacheTest.php`. Suite: PHPUnit 398 (1236 assertion), `npm run test:js` 24.
-- Commit: `1e40df9` (4.2 Service Worker), `bc6ca62` (4.3 pendaftaran dan tes prop).
+- Commit: `1e40df9` (4.2 Service Worker), `bc6ca62` (4.3 pendaftaran dan tes prop), `e2d09d8` (`maxzoom: 18` untuk sumber CARTO), `f78099c` (e2e mengabaikan galat fetch `sw.js`). Suite e2e: 37 lulus setelah seed ulang.
 
 ### 22.2 Penyimpangan dan keputusan desain
 - Pendaftaran memakai scope `/outdoor` dan `updateViaCache: 'none'` karena Nginx menyajikan semua `.js` dengan `immutable` 1 tahun.
@@ -942,8 +942,10 @@ Tile yang pernah dilihat tampil saat offline di HP nyata, dan rekam offline lalu
 - Nilai `max`, `ttl`, `trim` dibawa lewat query URL `sw.js` dari config; mengubah config mengubah URL sehingga SW diperbarui otomatis.
 
 ### 22.3 Status verifikasi (per 2026-12-16)
-- Terbukti (DevTools, Application, Service Workers): `sw.js` berstatus activated and running, scope `/outdoor`, klien `/outdoor`, tanpa galat di siklus install/wait/activate. Tile CARTO tampil tanpa watermark.
-- BELUM terbukti: isi Cache Storage `geolevel-tiles-v1` (key CARTO tanpa `api_key`), kolom Size "(ServiceWorker)" di Network, tile lama tampil saat Offline tanpa reload, URL SW memuat `?max=200&ttl=30&trim=100`, dan uji di HP nyata.
+- Terbukti (DevTools, Chrome Windows, 2026-12-16): `sw.js` activated and running, scope `/outdoor`; URL pendaftaran memuat `?max=200&ttl=30&trim=100` (kolom Initiator di Network); Cache Storage `geolevel-tiles-v1` terisi 924 entri (path `/rastertiles/voyager/...`); tile dilayani dari cache (kolom Size `(ServiceWorker)`, sekitar 7 ms); mode Satelit (Esri) berfungsi. Tile CARTO tampil tanpa watermark.
+- Temuan: CARTO raster hanya melayani zoom <= 18. Dengan `curl` dan key yang sama: zoom 18 menjawab 200 (header `access-control-allow-origin: *`), zoom 19 dan 20 menjawab 403 (dengan atau tanpa token `{r}`). 403 tidak membawa header CORS, sehingga Chrome melaporkannya sebagai galat CORS. Bukan kesalahan Service Worker (ia tidak menyimpan respons non-200). Perbaikan: `maxzoom: 18` pada sumber `carto` di `mapStyle.js` (commit `e2d09d8`). Renderer PDF sudah dibatasi `MAX_ZOOM = 18`.
+- Batasan e2e: Chromium headless Playwright tidak bisa mengambil `sw.js` dari sertifikat self-signed (galat "An unknown error occurred when fetching the script."; `ignoreHTTPSErrors` tidak berlaku untuk skrip Service Worker). Galat itu difilter di `outdoor.spec.ts`; pendaftaran SW hanya terverifikasi manual di Chrome.
+- BELUM dikonfirmasi: (A) peta tetap bergambar di zoom 19+ dan tanpa galat 403 baru setelah `maxzoom: 18` (sudah di-deploy, belum dilihat); (B) tile yang pernah dilihat tetap tampil saat Offline (kotak Offline di Service Workers, TANPA reload, zoom 15 sampai 16); key `?key=` tidak ikut tersimpan di nama entri cache (nama entri terpotong di layar); uji di HP nyata. Catatan uji (B): mode Offline pada bilah atas DevTools (throttling perangkat) bukan pengganti kotak Offline di Service Workers.
 - Fase 4 BELUM resmi selesai: syarat 21.7 (tile yang pernah dilihat tampil offline di HP nyata) belum terpenuhi.
 
 ### 22.4 Utang teknis
@@ -951,6 +953,7 @@ Tile yang pernah dilihat tampil saat offline di HP nyata, dan rekam offline lalu
 - Perilaku Service Worker tidak diuji otomatis di browser (e2e tidak menilai WebGL/SW); hanya fungsi murni.
 - Risiko tafsir syarat Esri tetap ditanggung pemilik proyek (21.2). Tanggal 30 November 2026 pada 21.2 (key CARTO lama untuk pemakaian komersial) sudah lewat; pemakaian komersial wajib memakai key baru.
 - Test berjalan di SQLite.
+- e2e berjalan di database dev: seed ulang wajib sebelum `npm run test:e2e` (`bash ~/run-e2e.sh` di WSL; skrip itu di luar repo). Tanpa itu `map.spec.ts` gagal karena state bergeser.
 
 ## Referensi
 
