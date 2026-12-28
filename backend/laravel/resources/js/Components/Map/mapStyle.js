@@ -38,6 +38,9 @@ export const STREET_STYLE = {
         'https://c.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png' + CARTO_KEY_QS,
         'https://d.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png' + CARTO_KEY_QS,
       ],
+      // CARTO raster tidak melayani zoom >= 19 (403 tanpa header CORS). Dengan maxzoom 18,
+      // MapLibre memperbesar tile zoom 18 di zoom 19+ dan tidak meminta tile yang tidak ada.
+      maxzoom: 18,
       tileSize: 256,
       attribution: CARTO_ATTRIBUTION,
     },
