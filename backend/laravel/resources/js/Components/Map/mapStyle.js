@@ -56,6 +56,9 @@ export const SATELLITE_STYLE = {
       tiles: [
         'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
       ],
+      // Esri returns a "Map data not yet available" placeholder where imagery is missing
+      // at deep zooms. With maxzoom 18, MapLibre upscales zoom 18 tiles instead.
+      maxzoom: 18,
       tileSize: 256,
       attribution: ESRI_ATTRIBUTION,
     },
